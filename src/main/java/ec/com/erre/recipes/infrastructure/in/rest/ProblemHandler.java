@@ -4,6 +4,8 @@ import ec.com.erre.recipes.application.InvalidFieldException;
 import ec.com.erre.recipes.domain.IngredientNotFoundException;
 import ec.com.erre.recipes.domain.MealTimeAlreadyExistsException;
 import ec.com.erre.recipes.domain.MealTimeNotFoundException;
+import ec.com.erre.recipes.domain.RecipeAlreadyExistsException;
+import ec.com.erre.recipes.domain.RecipeNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.ArrayList;
@@ -64,6 +66,16 @@ class ProblemHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MealTimeAlreadyExistsException.class)
     ResponseEntity<Object> mealTimeExists(MealTimeAlreadyExistsException ex, WebRequest request) {
         return problem(HttpStatus.CONFLICT, ErrorCode.MEAL_TIME_ALREADY_EXISTS, request);
+    }
+
+    @ExceptionHandler(RecipeNotFoundException.class)
+    ResponseEntity<Object> recipeNotFound(RecipeNotFoundException ex, WebRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.RECIPE_NOT_FOUND, request);
+    }
+
+    @ExceptionHandler(RecipeAlreadyExistsException.class)
+    ResponseEntity<Object> recipeExists(RecipeAlreadyExistsException ex, WebRequest request) {
+        return problem(HttpStatus.CONFLICT, ErrorCode.RECIPE_ALREADY_EXISTS, request);
     }
 
     /** Valid on its own but not with the rest (a repeated name): 400 with the field. */

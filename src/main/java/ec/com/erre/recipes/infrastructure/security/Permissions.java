@@ -2,6 +2,8 @@ package ec.com.erre.recipes.infrastructure.security;
 
 import java.util.Map;
 import java.util.Set;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 
 /**
  * Permissions checked by the API, and the realm roles (Keycloak, realm erre) that grant them. The
@@ -11,6 +13,9 @@ public final class Permissions {
 
     /** Recipes, ingredients, units and meal times, without costs. */
     public static final String RECIPES_READ = "recipes:read";
+
+    /** Create recipes and their versions, rename or inactivate them. */
+    public static final String RECIPES_EDIT = "recipes:edit";
 
     /**
      * The costs: of the ingredients, the recipes and the cost settings. VENDEDOR never sees them.
@@ -22,11 +27,18 @@ public final class Permissions {
 
     private static final Map<String, Set<String>> BY_ROLE =
             Map.of(
-                    "ADMIN", Set.of(RECIPES_READ, COSTS_READ, SETTINGS_EDIT),
+                    "ADMIN", Set.of(RECIPES_READ, RECIPES_EDIT, COSTS_READ, SETTINGS_EDIT),
                     "CAJERO", Set.of(RECIPES_READ, COSTS_READ),
                     "VENDEDOR", Set.of(RECIPES_READ));
 
     private Permissions() {}
+
+    /** Whether the user of the request has the permission, such as {@link #COSTS_READ}. */
+    public static boolean granted(Authentication user, String permission) {
+        return user.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(permission::equals);
+    }
 
     /** Permissions granted by a realm role; none for an unknown role. Role names are exact. */
     public static Set<String> grantedBy(String role) {

@@ -1,6 +1,7 @@
 package ec.com.erre.recipes.infrastructure.in.rest;
 
 import ec.com.erre.recipes.application.IngredientService;
+import ec.com.erre.recipes.domain.Decimals;
 import ec.com.erre.recipes.domain.IngredientCost;
 import ec.com.erre.recipes.domain.IngredientKind;
 import ec.com.erre.recipes.domain.port.IngredientEntry;
@@ -11,7 +12,6 @@ import jakarta.validation.constraints.Min;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,7 +48,7 @@ public class IngredientController {
                     @Max(value = ApiPatterns.PAGE_SIZE_MAX, message = "{size.invalid}")
                     int size,
             Authentication user) {
-        boolean costs = seesCosts(user);
+        boolean costs = Permissions.granted(user, Permissions.COSTS_READ);
         return PageResponse.of(
                 ingredients.search(new IngredientSearch(text, kind, active, page, size)),
                 entry -> IngredientResponse.from(entry, costs));
@@ -57,13 +57,8 @@ public class IngredientController {
     @GetMapping("/{itemId}")
     @PreAuthorize(CAN_READ)
     public IngredientResponse get(@PathVariable("itemId") UUID itemId, Authentication user) {
-        return IngredientResponse.from(ingredients.get(itemId), seesCosts(user));
-    }
-
-    private static boolean seesCosts(Authentication user) {
-        return user.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(Permissions.COSTS_READ::equals);
+        return IngredientResponse.from(
+                ingredients.get(itemId), Permissions.granted(user, Permissions.COSTS_READ));
     }
 
     /**
@@ -94,9 +89,9 @@ public class IngredientController {
                     item.categoryId(),
                     item.stockUnit(),
                     item.dimension().name(),
-                    Amounts.text(item.gramsPerUnit()),
-                    Amounts.text(item.yieldPercent()),
-                    Amounts.text(item.portionSize()),
+                    Decimals.plain(item.gramsPerUnit()),
+                    Decimals.plain(item.yieldPercent()),
+                    Decimals.plain(item.portionSize()),
                     item.tracksLots(),
                     item.active(),
                     withCosts && entry.cost() != null ? CostResponse.from(entry.cost()) : null);
@@ -112,10 +107,10 @@ public class IngredientController {
 
         static CostResponse from(IngredientCost cost) {
             return new CostResponse(
-                    Amounts.text(cost.averageCost()),
-                    Amounts.text(cost.averageCostWithVat()),
-                    Amounts.text(cost.lastCost()),
-                    Amounts.text(cost.lastCostWithVat()));
+                    Decimals.plain(cost.averageCost()),
+                    Decimals.plain(cost.averageCostWithVat()),
+                    Decimals.plain(cost.lastCost()),
+                    Decimals.plain(cost.lastCostWithVat()));
         }
     }
 }

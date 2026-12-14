@@ -64,17 +64,7 @@ class RecipesBaseApiTest {
                 MockMvcBuilders.webAppContextSetup(context)
                         .apply(SecurityMockMvcConfigurers.springSecurity())
                         .build();
-        units.save(new Unit("g", "Gramo", Dimension.MASS, BigDecimal.ONE, true, true, NOW));
-        units.save(
-                new Unit(
-                        "kg",
-                        "Kilogramo",
-                        Dimension.MASS,
-                        new BigDecimal("1000"),
-                        true,
-                        true,
-                        NOW));
-        units.save(new Unit("ml", "Mililitro", Dimension.VOLUME, BigDecimal.ONE, true, true, NOW));
+        StandardUnits.copy(units, NOW);
         ingredients.save(item(lemon, "Limón sutil", IngredientKind.PURCHASED, null));
         ingredients.save(item(ragu, "Ragú de res", IngredientKind.PREPARED, new BigDecimal("150")));
         ingredients.saveCost(
