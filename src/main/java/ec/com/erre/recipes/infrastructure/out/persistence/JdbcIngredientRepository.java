@@ -11,10 +11,6 @@ import ec.com.erre.recipes.domain.port.ResultPage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.text.Normalizer;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,38 +47,18 @@ class JdbcIngredientRepository implements IngredientRepository {
 
     @Override
     public ResultPage<IngredientEntry> search(IngredientSearch search) {
-        var where = new StringBuilder(" WHERE TRUE");
-        Map<String, Object> params = new HashMap<>();
-        if (search.text() != null && !search.text().isBlank()) {
-            where.append(" AND i.search_name LIKE :text");
-            params.put(
-                    "text",
-                    "%" + searchable(search.text()).replace("%", "").replace("_", "") + "%");
-        }
-        if (search.kind() != null) {
-            where.append(" AND i.kind = :kind");
-            params.put("kind", search.kind().name());
-        }
-        if (search.active() != null) {
-            where.append(" AND i.active = :active");
-            params.put("active", search.active());
-        }
-        long total =
-                jdbc.sql("SELECT count(*) FROM ingredient i" + where)
-                        .params(params)
-                        .query(Long.class)
-                        .single();
-        var content =
-                jdbc.sql(
-                                SELECT
-                                        + where
-                                        + " ORDER BY i.search_name, i.item_id LIMIT :size OFFSET :offset")
-                        .params(params)
-                        .param("size", search.size())
-                        .param("offset", (long) search.page() * search.size())
-                        .query((row, number) -> entry(row))
-                        .list();
-        return new ResultPage<>(content, search.page(), search.size(), total);
+        return new SqlSearch()
+                .contains("i.search_name", search.text())
+                .equal("i.kind", search.kind())
+                .equal("i.active", search.active())
+                .page(
+                        jdbc,
+                        SELECT,
+                        "FROM ingredient i",
+                        "i.search_name, i.item_id",
+                        search.page(),
+                        search.size(),
+                        (row, number) -> entry(row));
     }
 
     @Override
@@ -113,7 +89,7 @@ class JdbcIngredientRepository implements IngredientRepository {
                                 """)
                         .param("id", ingredient.itemId())
                         .param("name", ingredient.name())
-                        .param("searchName", searchable(ingredient.name()))
+                        .param("searchName", SqlSearch.searchable(ingredient.name()))
                         .param("kind", ingredient.kind().name())
                         .param("categoryId", ingredient.categoryId())
                         .param("stockUnit", ingredient.stockUnit())
@@ -155,12 +131,6 @@ class JdbcIngredientRepository implements IngredientRepository {
     }
 
     /** Lower case and without accents: "Limón" → "limon". */
-    static String searchable(String text) {
-        return Normalizer.normalize(text.strip(), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT);
-    }
-
     private static IngredientEntry entry(ResultSet row) throws SQLException {
         var itemId = row.getObject("item_id", UUID.class);
         var ingredient =

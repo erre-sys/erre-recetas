@@ -23,6 +23,7 @@ public record RecipeFormula(
 
     public static final int LINES_MAX = 50;
     public static final int NOTE_MAX = 2000;
+    public static final int MINUTES_MAX = 10_000;
 
     public RecipeFormula {
         if (yieldQuantity == null || yieldQuantity.signum() <= 0) {
@@ -34,15 +35,16 @@ public record RecipeFormula(
         if (portionSize.compareTo(yieldQuantity) > 0) {
             throw new IllegalArgumentException("A portion cannot be more than the whole yield");
         }
-        if (yieldDimension == null || minutes < 0) {
-            throw new IllegalArgumentException("Yield dimension is required, minutes 0 or more");
+        if (yieldDimension == null || minutes < 0 || minutes > MINUTES_MAX) {
+            throw new IllegalArgumentException(
+                    "Yield dimension is required, minutes 0 to " + MINUTES_MAX);
         }
         if (lines == null || lines.isEmpty() || lines.size() > LINES_MAX) {
-            throw new IllegalArgumentException("A recipe has 1 to 50 lines");
+            throw new IllegalArgumentException("A recipe has 1 to " + LINES_MAX + " lines");
         }
         lines = List.copyOf(lines);
         if (note != null && (note.isBlank() || note.length() > NOTE_MAX)) {
-            throw new IllegalArgumentException("Note must have 1 to 2000 characters");
+            throw new IllegalArgumentException("Note must have 1 to " + NOTE_MAX + " characters");
         }
     }
 

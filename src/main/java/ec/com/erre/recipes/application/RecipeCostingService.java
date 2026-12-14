@@ -9,6 +9,8 @@ import ec.com.erre.recipes.domain.port.RecipeRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,8 +61,11 @@ public class RecipeCostingService {
         var lines = new ArrayList<RecipeCost.LineCost>();
         var ingredientTotal = BigDecimal.ZERO;
         boolean complete = true;
+        var subRecipes = new HashMap<UUID, UnitCost>();
         for (var line : details.lines()) {
-            var unitCost = costPerUnit(line.line().itemId(), line.line().recipeId(), config, 1);
+            var unitCost =
+                    costPerUnit(
+                            line.line().itemId(), line.line().recipeId(), config, subRecipes, 1);
             if (unitCost == null) {
                 complete = false;
                 lines.add(new RecipeCost.LineCost(line, RecipeCost.Source.MISSING, null, zero()));
@@ -111,12 +116,30 @@ public class RecipeCostingService {
 
     private record UnitCost(RecipeCost.Source source, BigDecimal value) {}
 
-    /** Cost per base unit of an item or a sub-recipe; null when an item has no cost yet. */
-    private UnitCost costPerUnit(UUID itemId, UUID recipeId, CostSettings config, int depth) {
+    /**
+     * Cost per base unit of an item or a sub-recipe; null when an item has no cost yet. Each
+     * sub-recipe is worked out once per costing ({@code subRecipes}), however many recipes use it.
+     */
+    private UnitCost costPerUnit(
+            UUID itemId,
+            UUID recipeId,
+            CostSettings config,
+            Map<UUID, UnitCost> subRecipes,
+            int depth) {
         if (itemId != null) {
             var inventory = itemCost(itemId, config);
             return inventory == null ? null : new UnitCost(RecipeCost.Source.INVENTORY, inventory);
         }
+        if (subRecipes.containsKey(recipeId)) {
+            return subRecipes.get(recipeId);
+        }
+        var cost = subRecipeCost(recipeId, config, subRecipes, depth);
+        subRecipes.put(recipeId, cost);
+        return cost;
+    }
+
+    private UnitCost subRecipeCost(
+            UUID recipeId, CostSettings config, Map<UUID, UnitCost> subRecipes, int depth) {
         var sub = stored.findById(recipeId).orElse(null);
         if (sub == null || depth > RecipeService.DEPTH_MAX) {
             return null;
@@ -131,16 +154,18 @@ public class RecipeCostingService {
         if (version == null) {
             return null;
         }
-        var theoretical = theoreticalPerUnit(version, config, depth);
+        var theoretical = theoreticalPerUnit(version, config, subRecipes, depth);
         return theoretical == null ? null : new UnitCost(RecipeCost.Source.RECIPE, theoretical);
     }
 
     /** (ingredients + minutes) ÷ yield of a sub-recipe; null if any of its lines has no cost. */
-    private BigDecimal theoreticalPerUnit(RecipeVersion version, CostSettings config, int depth) {
+    private BigDecimal theoreticalPerUnit(
+            RecipeVersion version, CostSettings config, Map<UUID, UnitCost> subRecipes, int depth) {
         var formula = version.formula();
         var sum = config.costPerMinute().multiply(BigDecimal.valueOf(formula.minutes()));
         for (var line : formula.lines()) {
-            var unitCost = costPerUnit(line.itemId(), line.recipeId(), config, depth + 1);
+            var unitCost =
+                    costPerUnit(line.itemId(), line.recipeId(), config, subRecipes, depth + 1);
             if (unitCost == null) {
                 return null;
             }

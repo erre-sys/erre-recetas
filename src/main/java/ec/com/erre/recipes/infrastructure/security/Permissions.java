@@ -2,6 +2,8 @@ package ec.com.erre.recipes.infrastructure.security;
 
 import java.util.Map;
 import java.util.Set;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 
 /**
  * Permissions checked by the API, and the realm roles (Keycloak, realm erre) that grant them. The
@@ -30,6 +32,13 @@ public final class Permissions {
                     "VENDEDOR", Set.of(RECIPES_READ));
 
     private Permissions() {}
+
+    /** Whether the user of the request has the permission, such as {@link #COSTS_READ}. */
+    public static boolean granted(Authentication user, String permission) {
+        return user.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(permission::equals);
+    }
 
     /** Permissions granted by a realm role; none for an unknown role. Role names are exact. */
     public static Set<String> grantedBy(String role) {

@@ -4,6 +4,7 @@ import static ec.com.erre.recipes.application.RecipeKitchen.formula;
 import static ec.com.erre.recipes.application.RecipeKitchen.item;
 import static ec.com.erre.recipes.application.RecipeKitchen.q;
 import static ec.com.erre.recipes.application.RecipeKitchen.recipe;
+import static ec.com.erre.recipes.application.Rejections.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,7 +16,6 @@ import ec.com.erre.recipes.domain.RecipeNotFoundException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 class RecipeServiceTest {
@@ -192,12 +192,5 @@ class RecipeServiceTest {
     private RecipeDetails toOrder(String name, LineInput... lines) {
         return service.create(
                 name, RecipeMode.TO_ORDER, null, Set.of(), formula("100", "100", 0, lines), "ana");
-    }
-
-    private static void assertRejected(ThrowingCallable call, String messageKey) {
-        assertThatThrownBy(call)
-                .isInstanceOfSatisfying(
-                        InvalidFieldException.class,
-                        ex -> assertThat(ex.messageKey()).isEqualTo(messageKey));
     }
 }

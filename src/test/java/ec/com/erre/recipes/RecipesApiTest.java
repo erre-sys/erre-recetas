@@ -17,7 +17,6 @@ import ec.com.erre.recipes.domain.Dimension;
 import ec.com.erre.recipes.domain.Ingredient;
 import ec.com.erre.recipes.domain.IngredientCost;
 import ec.com.erre.recipes.domain.IngredientKind;
-import ec.com.erre.recipes.domain.Unit;
 import ec.com.erre.recipes.domain.port.IngredientRepository;
 import ec.com.erre.recipes.domain.port.UnitCopyRepository;
 import java.math.BigDecimal;
@@ -63,17 +62,7 @@ class RecipesApiTest {
                 MockMvcBuilders.webAppContextSetup(context)
                         .apply(SecurityMockMvcConfigurers.springSecurity())
                         .build();
-        units.save(new Unit("g", "Gramo", Dimension.MASS, BigDecimal.ONE, true, true, NOW));
-        units.save(
-                new Unit(
-                        "kg",
-                        "Kilogramo",
-                        Dimension.MASS,
-                        new BigDecimal("1000"),
-                        true,
-                        true,
-                        NOW));
-        units.save(new Unit("ml", "Mililitro", Dimension.VOLUME, BigDecimal.ONE, true, true, NOW));
+        StandardUnits.copy(units, NOW);
         ingredients.save(item(beef, "Carne de res", IngredientKind.PURCHASED, "100"));
         ingredients.save(item(tomato, "Tomate riñón", IngredientKind.PURCHASED, "80"));
         ingredients.save(item(ragu, "Ragú de res", IngredientKind.PREPARED, "100"));
@@ -109,12 +98,12 @@ class RecipesApiTest {
 
     private String ragu() {
         return """
-        {"name": "Ragú de res", "mode": "BATCH", "producedItemId": "%s",
-         "yield": {"quantity": "2.5", "unit": "kg"},
-         "portionSize": {"quantity": "150", "unit": "g"},
-         "minutes": 90, "note": "Cocinar a fuego lento",
-         "lines": [{"itemId": "%s", "quantity": "1.2", "unit": "kg"},
-                   {"itemId": "%s", "quantity": "400", "unit": "g"}]}
+               {"name": "Ragú de res", "mode": "BATCH", "producedItemId": "%s",
+        "formula": {"yield": {"quantity": "2.5", "unit": "kg"},
+                            "portionSize": {"quantity": "150", "unit": "g"},
+                            "minutes": 90, "note": "Cocinar a fuego lento",
+                            "lines": [{"itemId": "%s", "quantity": "1.2", "unit": "kg"},
+                                      {"itemId": "%s", "quantity": "400", "unit": "g"}]}}
         """
                 .formatted(ragu, beef, tomato);
     }
@@ -223,7 +212,7 @@ class RecipesApiTest {
         mvc.perform(json(post("/recipes"), body).with(admin()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("lines[1].unit"))
+                .andExpect(jsonPath("$.errors[0].field").value("formula.lines[1].unit"))
                 .andExpect(ApiContract.matches("Problem"));
     }
 

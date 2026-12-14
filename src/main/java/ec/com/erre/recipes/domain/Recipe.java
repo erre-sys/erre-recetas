@@ -26,12 +26,16 @@ public record Recipe(
 
     public static final int NAME_MAX = 80;
 
+    /** "Aplica para": a recipe is for a few moments of the day, not for dozens. */
+    public static final int MEAL_TIMES_MAX = 10;
+
     public Recipe {
         if (id == null || mode == null) {
             throw new IllegalArgumentException("Recipe id and mode are required");
         }
         if (name == null || name.isBlank() || name.length() > NAME_MAX) {
-            throw new IllegalArgumentException("Recipe name must have 1 to 80 characters");
+            throw new IllegalArgumentException(
+                    "Recipe name must have 1 to " + NAME_MAX + " characters");
         }
         if ((mode == RecipeMode.BATCH) != (producedItemId != null)) {
             throw new IllegalArgumentException("A BATCH recipe makes an item; TO_ORDER does not");

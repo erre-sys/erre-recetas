@@ -41,6 +41,9 @@ public class RecipeService {
     /** A sub-recipe of a sub-recipe of...: deeper than this is a mistake, not a kitchen. */
     static final int DEPTH_MAX = 5;
 
+    /** Where the formula goes in the request that creates a recipe. */
+    static final String CREATE_FORMULA = "formula.";
+
     private final RecipeRepository recipes;
     private final IngredientRepository ingredients;
     private final UnitCopyRepository units;
@@ -116,7 +119,7 @@ public class RecipeService {
         checkName(name, id);
         checkMealTimes(mealTimeIds);
         var producedDimension = producedItem(mode, producedItemId);
-        var built = formula(id, formula, producedDimension);
+        var built = formula(id, formula, producedDimension, CREATE_FORMULA);
         var recipe = new Recipe(id, name, mode, producedItemId, mealTimeIds, author, true, 1, null);
         var first = new RecipeVersion(id, 1, clock.instant(), built, author);
         return describe(recipes.add(recipe, first), first);
@@ -133,7 +136,7 @@ public class RecipeService {
                                 .findById(recipe.producedItemId())
                                 .map(entry -> entry.ingredient().dimension())
                                 .orElse(null);
-        var built = formula(id, formula, producedDimension);
+        var built = formula(id, formula, producedDimension, "");
         var version =
                 new RecipeVersion(id, recipe.currentVersion() + 1, clock.instant(), built, author);
         return describe(recipes.addVersion(recipe, version), version);
@@ -194,28 +197,34 @@ public class RecipeService {
         return item.dimension();
     }
 
-    /** The formula in base units, with every line checked. */
-    private RecipeFormula formula(UUID recipeId, FormulaInput input, Dimension producedDimension) {
-        var yieldUnit = unit(input.yield().unit(), "yield.unit");
+    /**
+     * The formula in base units, with every line checked.
+     *
+     * @param at where the formula is in the request, to name the wrong field: {@value
+     *     #CREATE_FORMULA} when creating, empty for a new version
+     */
+    private RecipeFormula formula(
+            UUID recipeId, FormulaInput input, Dimension producedDimension, String at) {
+        var yieldUnit = unit(input.yield().unit(), at + "yield.unit");
         if (producedDimension != null && yieldUnit.dimension() != producedDimension) {
-            throw new InvalidFieldException("yield.unit", "unit.otherDimension");
+            throw new InvalidFieldException(at + "yield.unit", "unit.otherDimension");
         }
-        var portionUnit = unit(input.portionSize().unit(), "portionSize.unit");
+        var portionUnit = unit(input.portionSize().unit(), at + "portionSize.unit");
         if (portionUnit.dimension() != yieldUnit.dimension()) {
-            throw new InvalidFieldException("portionSize.unit", "unit.otherDimension");
+            throw new InvalidFieldException(at + "portionSize.unit", "unit.otherDimension");
         }
         var yield = yieldUnit.toBase(input.yield().quantity());
         var portion = portionUnit.toBase(input.portionSize().quantity());
         if (yield.signum() <= 0) {
-            throw new InvalidFieldException("yield.quantity", "quantity.invalid");
+            throw new InvalidFieldException(at + "yield.quantity", "quantity.invalid");
         }
         if (portion.signum() <= 0 || portion.compareTo(yield) > 0) {
-            throw new InvalidFieldException("portionSize.quantity", "portion.invalid");
+            throw new InvalidFieldException(at + "portionSize.quantity", "portion.invalid");
         }
         var lines = new ArrayList<RecipeLine>();
         var seen = new HashSet<UUID>();
         for (int index = 0; index < input.lines().size(); index++) {
-            lines.add(line(recipeId, input.lines().get(index), "lines[" + index + "]", seen));
+            lines.add(line(recipeId, input.lines().get(index), at + "lines[" + index + "]", seen));
         }
         return new RecipeFormula(
                 yield, yieldUnit.dimension(), portion, input.minutes(), lines, input.note());
@@ -254,7 +263,7 @@ public class RecipeService {
             if (!sub.active()) {
                 throw new InvalidFieldException(field + ".recipeId", "recipe.inactive");
             }
-            if (uses(sub.id(), recipeId, 1)) {
+            if (uses(sub.id(), recipeId)) {
                 throw new InvalidFieldException(field + ".recipeId", "recipe.cycle");
             }
             dimension =
@@ -277,42 +286,41 @@ public class RecipeService {
 
     /**
      * Whether {@code recipeId} (its current version) uses {@code target}, directly or through its
-     * sub-recipes: a recipe cannot contain itself.
+     * sub-recipes: a recipe cannot contain itself. Each sub-recipe is looked at once, so a recipe
+     * that shares sub-recipes cannot make the check slow; deeper than {@value #DEPTH_MAX} counts as
+     * a cycle.
      */
-    private boolean uses(UUID recipeId, UUID target, int depth) {
-        if (recipeId.equals(target)) {
+    private boolean uses(UUID recipeId, UUID target) {
+        return uses(recipeId, target, 1, new HashSet<>());
+    }
+
+    private boolean uses(UUID recipeId, UUID target, int depth, Set<UUID> seen) {
+        if (recipeId.equals(target) || depth > DEPTH_MAX) {
             return true;
         }
-        if (depth > DEPTH_MAX) {
-            return true;
-        }
-        var recipe = recipes.findById(recipeId).orElse(null);
-        if (recipe == null) {
+        if (!seen.add(recipeId)) {
             return false;
         }
-        var version = recipes.findVersion(recipeId, recipe.currentVersion()).orElse(null);
+        var version = currentVersion(recipeId);
         if (version == null) {
             return false;
         }
         for (var line : version.formula().lines()) {
-            if (line.isRecipe() && uses(line.recipeId(), target, depth + 1)) {
+            if (line.isRecipe() && uses(line.recipeId(), target, depth + 1, seen)) {
                 return true;
             }
         }
         return false;
     }
 
+    private RecipeVersion currentVersion(UUID recipeId) {
+        return recipes.findById(recipeId)
+                .flatMap(recipe -> recipes.findVersion(recipeId, recipe.currentVersion()))
+                .orElse(null);
+    }
+
     private Unit unit(String code, String field) {
-        if (code == null) {
-            throw new InvalidFieldException(field, "field.required");
-        }
-        var unit =
-                units.findByCode(code)
-                        .orElseThrow(() -> new InvalidFieldException(field, "unit.notFound"));
-        if (!unit.active()) {
-            throw new InvalidFieldException(field, "unit.inactive");
-        }
-        return unit;
+        return ActiveUnits.find(units, code, field);
     }
 
     // --- Showing ------------------------------------------------------------------------------

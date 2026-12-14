@@ -2,7 +2,6 @@ package ec.com.erre.recipes.infrastructure.in.rest;
 
 import ec.com.erre.recipes.application.FormulaInput;
 import ec.com.erre.recipes.application.LineInput;
-import ec.com.erre.recipes.application.QuantityInput;
 import ec.com.erre.recipes.application.RecipeCostingService;
 import ec.com.erre.recipes.application.RecipeService;
 import ec.com.erre.recipes.domain.Recipe;
@@ -18,7 +17,6 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -109,7 +107,7 @@ public class RecipeController {
                         request.mode(),
                         request.producedItemId(),
                         request.mealTimeIds() == null ? Set.of() : request.mealTimeIds(),
-                        request.formula(),
+                        request.formula().toInput(),
                         user.getName());
         var location =
                 ServletUriComponentsBuilder.fromCurrentRequest()
@@ -148,18 +146,7 @@ public class RecipeController {
 
     // --- Bodies (contract: RecipeCreate, RecipeFormula, RecipeChanges) -------------------------
 
-    /** An amount in a unit: {"quantity": "1.5", "unit": "kg"}. */
-    record Amount(
-            @NotNull(message = "{field.required}")
-                    @Pattern(regexp = ApiPatterns.AMOUNT, message = "{amount.invalid}")
-                    String quantity,
-            @NotBlank(message = "{field.required}") String unit) {
-
-        QuantityInput toInput() {
-            return new QuantityInput(new BigDecimal(quantity), unit);
-        }
-    }
-
+    /** One ingredient: an item or a recipe (one of them), and how much of it. */
     record Line(
             UUID itemId,
             UUID recipeId,
@@ -169,21 +156,20 @@ public class RecipeController {
             @NotBlank(message = "{field.required}") String unit) {
 
         LineInput toInput() {
-            return new LineInput(
-                    itemId, recipeId, new QuantityInput(new BigDecimal(quantity), unit));
+            return new LineInput(itemId, recipeId, new QuantityRequest(quantity, unit).toInput());
         }
     }
 
     record Formula(
-            @NotNull(message = "{field.required}") @Valid Amount yield,
-            @NotNull(message = "{field.required}") @Valid Amount portionSize,
+            @NotNull(message = "{field.required}") @Valid QuantityRequest yield,
+            @NotNull(message = "{field.required}") @Valid QuantityRequest portionSize,
             @NotNull(message = "{field.required}")
                     @Min(value = 0, message = "{minutes.invalid}")
-                    @Max(value = 10_000, message = "{minutes.invalid}")
+                    @Max(value = RecipeFormula.MINUTES_MAX, message = "{minutes.invalid}")
                     Integer minutes,
             @NotEmpty(message = "{lines.invalid}")
                     @Size(max = RecipeFormula.LINES_MAX, message = "{lines.invalid}")
-                    List<@Valid Line> lines,
+                    List<@NotNull(message = "{field.required}") @Valid Line> lines,
             @Pattern(regexp = ApiPatterns.NOT_BLANK, message = "{note.invalid}")
                     @Size(max = RecipeFormula.NOTE_MAX, message = "{note.invalid}")
                     String note) {
@@ -204,29 +190,15 @@ public class RecipeController {
                     String name,
             @NotNull(message = "{field.required}") RecipeMode mode,
             UUID producedItemId,
-            Set<UUID> mealTimeIds,
-            @NotNull(message = "{field.required}") @Valid Amount yield,
-            @NotNull(message = "{field.required}") @Valid Amount portionSize,
-            @NotNull(message = "{field.required}")
-                    @Min(value = 0, message = "{minutes.invalid}")
-                    @Max(value = 10_000, message = "{minutes.invalid}")
-                    Integer minutes,
-            @NotEmpty(message = "{lines.invalid}")
-                    @Size(max = RecipeFormula.LINES_MAX, message = "{lines.invalid}")
-                    List<@Valid Line> lines,
-            @Pattern(regexp = ApiPatterns.NOT_BLANK, message = "{note.invalid}")
-                    @Size(max = RecipeFormula.NOTE_MAX, message = "{note.invalid}")
-                    String note) {
-
-        FormulaInput formula() {
-            return new Formula(yield, portionSize, minutes, lines, note).toInput();
-        }
-    }
+            @Size(max = Recipe.MEAL_TIMES_MAX, message = "{mealTimes.invalid}")
+                    Set<@NotNull(message = "{field.required}") UUID> mealTimeIds,
+            @NotNull(message = "{field.required}") @Valid Formula formula) {}
 
     record RecipeChanges(
             @Pattern(regexp = ApiPatterns.NOT_BLANK, message = "{text.invalid}")
                     @Size(max = Recipe.NAME_MAX, message = "{text.invalid}")
                     String name,
-            Set<UUID> mealTimeIds,
+            @Size(max = Recipe.MEAL_TIMES_MAX, message = "{mealTimes.invalid}")
+                    Set<@NotNull(message = "{field.required}") UUID> mealTimeIds,
             Boolean active) {}
 }

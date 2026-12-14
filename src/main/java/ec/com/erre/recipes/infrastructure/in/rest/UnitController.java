@@ -1,6 +1,7 @@
 package ec.com.erre.recipes.infrastructure.in.rest;
 
 import ec.com.erre.recipes.application.UnitService;
+import ec.com.erre.recipes.domain.Decimals;
 import ec.com.erre.recipes.domain.Unit;
 import ec.com.erre.recipes.infrastructure.security.Permissions;
 import java.util.List;
@@ -38,7 +39,7 @@ public class UnitController {
                     unit.code(),
                     unit.name(),
                     unit.dimension().name(),
-                    Amounts.text(unit.baseFactor()),
+                    Decimals.plain(unit.baseFactor()),
                     unit.standard(),
                     unit.active());
         }

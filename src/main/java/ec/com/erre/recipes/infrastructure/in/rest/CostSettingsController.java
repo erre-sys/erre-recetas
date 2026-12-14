@@ -4,6 +4,7 @@ import ec.com.erre.recipes.application.CostSettingsService;
 import ec.com.erre.recipes.application.InvalidFieldException;
 import ec.com.erre.recipes.domain.CostBasis;
 import ec.com.erre.recipes.domain.CostSettings;
+import ec.com.erre.recipes.domain.Decimals;
 import ec.com.erre.recipes.domain.IndirectCost;
 import ec.com.erre.recipes.domain.IndirectCostKind;
 import ec.com.erre.recipes.infrastructure.security.Permissions;
@@ -111,14 +112,14 @@ public class CostSettingsController {
         static CostSettingsResponse from(CostSettings settings) {
             var audit = settings.audit();
             return new CostSettingsResponse(
-                    Amounts.text(settings.costPerMinute()),
-                    Amounts.text(settings.contingencyPercent()),
-                    Amounts.text(settings.targetFoodCostPercent()),
+                    Decimals.plain(settings.costPerMinute()),
+                    Decimals.plain(settings.contingencyPercent()),
+                    Decimals.plain(settings.targetFoodCostPercent()),
                     settings.costBasis(),
                     settings.indirectCosts().stream()
                             .map(cost ->
                                     new IndirectCostResponse(
-                                            cost.name(), cost.kind(), Amounts.text(cost.value())))
+                                            cost.name(), cost.kind(), Decimals.plain(cost.value())))
                             .toList(),
                     audit == null
                             ? null

@@ -14,10 +14,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.AuditorAware;
@@ -53,52 +51,29 @@ class JdbcRecipeRepository implements RecipeRepository {
 
     @Override
     public ResultPage<Recipe> search(RecipeSearch search) {
-        var where = new StringBuilder(" WHERE TRUE");
-        Map<String, Object> params = new HashMap<>();
-        if (search.text() != null && !search.text().isBlank()) {
-            where.append(" AND r.search_name LIKE :text");
-            params.put(
-                    "text",
-                    "%"
-                            + JdbcIngredientRepository.searchable(search.text())
-                                    .replace("%", "")
-                                    .replace("_", "")
-                            + "%");
-        }
-        if (search.mode() != null) {
-            where.append(" AND r.mode = :mode");
-            params.put("mode", search.mode().name());
-        }
-        if (search.active() != null) {
-            where.append(" AND r.active = :active");
-            params.put("active", search.active());
-        }
-        if (search.mealTimeId() != null) {
-            where.append(
-                    " AND EXISTS (SELECT 1 FROM recipe_meal_time m"
-                            + " WHERE m.recipe_id = r.id AND m.meal_time_id = :mealTime)");
-            params.put("mealTime", search.mealTimeId());
-        }
-        long total =
-                jdbc.sql("SELECT count(*) FROM recipe r" + where)
-                        .params(params)
-                        .query(Long.class)
-                        .single();
-        var content =
-                jdbc
-                        .sql(
-                                "SELECT r.* FROM recipe r"
-                                        + where
-                                        + " ORDER BY r.search_name, r.id LIMIT :size OFFSET :offset")
-                        .params(params)
-                        .param("size", search.size())
-                        .param("offset", (long) search.page() * search.size())
-                        .query((row, number) -> recipe(row))
-                        .list()
-                        .stream()
-                        .map(this::withMealTimes)
-                        .toList();
-        return new ResultPage<>(content, search.page(), search.size(), total);
+        var page =
+                new SqlSearch()
+                        .contains("r.search_name", search.text())
+                        .equal("r.mode", search.mode())
+                        .equal("r.active", search.active())
+                        .condition(
+                                "EXISTS (SELECT 1 FROM recipe_meal_time m"
+                                        + " WHERE m.recipe_id = r.id AND m.meal_time_id = :mealTime)",
+                                "mealTime",
+                                search.mealTimeId())
+                        .page(
+                                jdbc,
+                                "SELECT r.* FROM recipe r",
+                                "FROM recipe r",
+                                "r.search_name, r.id",
+                                search.page(),
+                                search.size(),
+                                (row, number) -> recipe(row));
+        return new ResultPage<>(
+                page.content().stream().map(this::withMealTimes).toList(),
+                page.page(),
+                page.size(),
+                page.totalElements());
     }
 
     @Override
@@ -123,7 +98,7 @@ class JdbcRecipeRepository implements RecipeRepository {
                         """)
                 .param("id", recipe.id())
                 .param("name", recipe.name())
-                .param("searchName", JdbcIngredientRepository.searchable(recipe.name()))
+                .param("searchName", SqlSearch.searchable(recipe.name()))
                 .param("mode", recipe.mode().name())
                 .param("producedItemId", recipe.producedItemId())
                 .param("author", recipe.author())
@@ -146,7 +121,7 @@ class JdbcRecipeRepository implements RecipeRepository {
                         """)
                 .param("id", recipe.id())
                 .param("name", recipe.name())
-                .param("searchName", JdbcIngredientRepository.searchable(recipe.name()))
+                .param("searchName", SqlSearch.searchable(recipe.name()))
                 .param("active", recipe.active())
                 .param("who", who())
                 .param("when", now())

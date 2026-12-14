@@ -3,6 +3,7 @@ package ec.com.erre.recipes.infrastructure.in.rest;
 import ec.com.erre.recipes.application.RecipeCost;
 import ec.com.erre.recipes.application.RecipeDetails;
 import ec.com.erre.recipes.domain.CostBasis;
+import ec.com.erre.recipes.domain.Decimals;
 import ec.com.erre.recipes.domain.IndirectCostKind;
 import ec.com.erre.recipes.domain.Recipe;
 import ec.com.erre.recipes.domain.RecipeMode;
@@ -51,7 +52,7 @@ final class RecipeResponses {
                     line.line().itemId(),
                     line.line().recipeId(),
                     line.name(),
-                    new Amount(Amounts.text(line.line().quantity()), line.unit()));
+                    new Amount(Decimals.plain(line.line().quantity()), line.unit()));
         }
     }
 
@@ -95,9 +96,9 @@ final class RecipeResponses {
                             version.number(),
                             version.validFrom(),
                             version.createdBy(),
-                            new Amount(Amounts.text(formula.yieldQuantity()), unit),
-                            new Amount(Amounts.text(formula.portionSize()), unit),
-                            Amounts.text(formula.portions()),
+                            new Amount(Decimals.plain(formula.yieldQuantity()), unit),
+                            new Amount(Decimals.plain(formula.portionSize()), unit),
+                            Decimals.plain(formula.portions()),
                             formula.minutes(),
                             formula.note(),
                             details.lines().stream().map(Line::from).toList()));
@@ -111,7 +112,7 @@ final class RecipeResponses {
                     version.number(),
                     version.validFrom(),
                     version.createdBy(),
-                    Amounts.text(version.formula().portions()));
+                    Decimals.plain(version.formula().portions()));
         }
     }
 
@@ -132,8 +133,8 @@ final class RecipeResponses {
                     shown.name(),
                     shown.quantity(),
                     line.source(),
-                    Amounts.text(line.costPerUnit()),
-                    Amounts.text(line.cost()));
+                    Decimals.plain(line.costPerUnit()),
+                    Decimals.plain(line.cost()));
         }
     }
 
@@ -162,22 +163,22 @@ final class RecipeResponses {
                     cost.basis(),
                     cost.complete(),
                     cost.lines().stream().map(LineCost::from).toList(),
-                    Amounts.text(cost.ingredients()),
-                    Amounts.text(cost.labor()),
+                    Decimals.plain(cost.ingredients()),
+                    Decimals.plain(cost.labor()),
                     cost.indirect().stream()
                             .map(item ->
                                     new Indirect(
                                             item.name(),
                                             item.kind(),
-                                            Amounts.text(item.value()),
-                                            Amounts.text(item.amount())))
+                                            Decimals.plain(item.value()),
+                                            Decimals.plain(item.amount())))
                             .toList(),
-                    Amounts.text(cost.contingency()),
-                    Amounts.text(cost.total()),
-                    Amounts.text(cost.portions()),
-                    Amounts.text(cost.costPerPortion()),
-                    Amounts.text(cost.targetFoodCostPercent()),
-                    Amounts.text(cost.minimumPrice()));
+                    Decimals.plain(cost.contingency()),
+                    Decimals.plain(cost.total()),
+                    Decimals.plain(cost.portions()),
+                    Decimals.plain(cost.costPerPortion()),
+                    Decimals.plain(cost.targetFoodCostPercent()),
+                    Decimals.plain(cost.minimumPrice()));
         }
     }
 }
