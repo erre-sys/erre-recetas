@@ -17,6 +17,7 @@ import ec.com.erre.recipes.domain.Dimension;
 import ec.com.erre.recipes.domain.Ingredient;
 import ec.com.erre.recipes.domain.IngredientCost;
 import ec.com.erre.recipes.domain.IngredientKind;
+import ec.com.erre.recipes.domain.Recipe;
 import ec.com.erre.recipes.domain.port.IngredientRepository;
 import ec.com.erre.recipes.domain.port.UnitCopyRepository;
 import java.math.BigDecimal;
@@ -223,6 +224,27 @@ class RecipesApiTest {
         mvc.perform(json(post("/recipes"), ragu()).with(admin()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RECIPE_ALREADY_EXISTS"))
+                .andExpect(ApiContract.matches("Problem"));
+    }
+
+    @Test
+    void aBodyCannotCarryEmptyLinesOrEndlessMealTimes() throws Exception {
+        var emptyLine = ragu().replace("\"lines\": [", "\"lines\": [null, ");
+        mvc.perform(json(post("/recipes"), emptyLine).with(admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(ApiContract.matches("Problem"));
+
+        var ids = new StringBuilder();
+        for (int i = 0; i <= Recipe.MEAL_TIMES_MAX; i++) {
+            ids.append(i == 0 ? "" : ",").append('"').append(UUID.randomUUID()).append('"');
+        }
+        var manyMealTimes =
+                ragu().replace(
+                                "\"mode\": \"BATCH\"",
+                                "\"mode\": \"BATCH\", \"mealTimeIds\": [" + ids + "]");
+        mvc.perform(json(post("/recipes"), manyMealTimes).with(admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("mealTimeIds"))
                 .andExpect(ApiContract.matches("Problem"));
     }
 
