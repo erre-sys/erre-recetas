@@ -12,6 +12,9 @@ public final class Permissions {
     /** Recipes, ingredients, units and meal times, without costs. */
     public static final String RECIPES_READ = "recipes:read";
 
+    /** Create recipes and their versions, rename or inactivate them. */
+    public static final String RECIPES_EDIT = "recipes:edit";
+
     /**
      * The costs: of the ingredients, the recipes and the cost settings. VENDEDOR never sees them.
      */
