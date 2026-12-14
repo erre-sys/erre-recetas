@@ -1,0 +1,136 @@
+asyncapi: 3.0.0
+info:
+  title: erre recipes events
+  version: 1.0.0
+  description: |
+    Events that erre-recetas publishes and the ones it listens to (ADR 0031).
+
+    - Every event travels in the same envelope (`Envelope`): its `id` is what the receiver uses to
+      apply it only once; its `type` is also the routing key on the exchange `erre.eventos`.
+    - Amounts and quantities as text (`"2.35"`), dates in UTC.
+    - The events of inventory that recipes listens to are described in `asyncapi/inventory-events.yaml`
+      of erre-inventario; here only their names.
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq.erre-dev.svc:5672
+    protocol: amqp
+    description: The RabbitMQ of the business, vhost `erre`
+
+channels:
+  eventos:
+    address: erre.eventos
+    description: The topic exchange of the business; the routing key is the type of the event.
+    messages:
+      productionRegistered:
+        $ref: '#/components/messages/ProductionRegistered'
+      unitChanged:
+        $ref: '#/components/messages/UnitChanged'
+      itemChanged:
+        $ref: '#/components/messages/ItemChanged'
+      itemCostChanged:
+        $ref: '#/components/messages/ItemCostChanged'
+      productionApplied:
+        $ref: '#/components/messages/ProductionApplied'
+      productionRejected:
+        $ref: '#/components/messages/ProductionRejected'
+
+operations:
+  publishProductionRegistered:
+    action: send
+    channel: { $ref: '#/channels/eventos' }
+    summary: A batch was registered; inventory produces it and answers
+    messages: [{ $ref: '#/channels/eventos/messages/productionRegistered' }]
+  receiveInventoryCopy:
+    action: receive
+    channel: { $ref: '#/channels/eventos' }
+    summary: The copy of units, items and costs that recipes costs with (queue `recetas`)
+    messages:
+      - { $ref: '#/channels/eventos/messages/unitChanged' }
+      - { $ref: '#/channels/eventos/messages/itemChanged' }
+      - { $ref: '#/channels/eventos/messages/itemCostChanged' }
+  receiveProductionAnswers:
+    action: receive
+    channel: { $ref: '#/channels/eventos' }
+    summary: What inventory answered about a batch (queue `recetas`)
+    messages:
+      - { $ref: '#/channels/eventos/messages/productionApplied' }
+      - { $ref: '#/channels/eventos/messages/productionRejected' }
+
+components:
+  messages:
+    ProductionRegistered:
+      name: recipes.production.registered
+      payload: { $ref: '#/components/schemas/ProductionRegisteredEvent' }
+    UnitChanged:
+      name: inventory.unit.changed
+      description: Contract of erre-inventario.
+    ItemChanged:
+      name: inventory.item.changed
+      description: Contract of erre-inventario.
+    ItemCostChanged:
+      name: inventory.item-cost.changed
+      description: Contract of erre-inventario.
+    ProductionApplied:
+      name: inventory.production.applied
+      description: Contract of erre-inventario. The batch becomes APPLIED.
+    ProductionRejected:
+      name: inventory.production.rejected
+      description: Contract of erre-inventario. The batch becomes REJECTED with code and detail.
+
+  schemas:
+    Envelope:
+      type: object
+      additionalProperties: false
+      required: [id, type, version, occurredAt, business, data]
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          pattern: '^[a-z]+(-[a-z]+)*(\.[a-z]+(-[a-z]+)*){2}$'
+        version: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        business: { type: string }
+        data: { type: object }
+
+    Amount:
+      type: string
+      pattern: '^-?[0-9]+(\.[0-9]+)?$'
+
+    ProductionRegisteredEvent:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - properties:
+            type: { const: recipes.production.registered }
+            version: { const: 1 }
+            data: { $ref: '#/components/schemas/ProductionRegistered' }
+    ProductionRegistered:
+      type: object
+      required: [batchId, itemId, quantity, unit, consumptions]
+      properties:
+        batchId: { type: string, format: uuid }
+        itemId: { type: string, format: uuid, description: The PREPARED item the recipe makes }
+        quantity: { $ref: '#/components/schemas/Amount' }
+        unit: { type: string, description: 'The base unit of its dimension: g, ml or unit' }
+        note:
+          type: [string, 'null']
+          maxLength: 200
+          description: The note of the batch, or "Tanda de <recipe>"
+        lotCode: { type: [string, 'null'] }
+        expiryDate: { type: [string, 'null'], format: date, description: Required if the item has lots }
+        consumptions:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: |
+            Each line × (quantity ÷ yield); a TO_ORDER sub-recipe opened into its lines, a BATCH
+            sub-recipe taken as its produced item; the same item added up; 3 decimals rounded up.
+          items:
+            type: object
+            required: [itemId, quantity, unit]
+            properties:
+              itemId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/Amount' }
+              unit: { type: string, description: 'The base unit of its dimension: g, ml or unit' }
