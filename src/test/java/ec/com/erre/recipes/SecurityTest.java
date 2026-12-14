@@ -48,13 +48,13 @@ class SecurityTest {
 
     @Test
     void everyOtherPathRequiresAToken() throws Exception {
-        assertThat(status(port, "/notes")).isEqualTo(401);
+        assertThat(status(port, "/ingredients")).isEqualTo(401);
     }
 
     @Test
     void aWriteWithoutAnyTokenIsRejectedByCsrfWith403() throws Exception {
         var request =
-                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/notes"))
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/meal-times"))
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString("{}"))
                         .build();

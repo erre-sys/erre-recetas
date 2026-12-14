@@ -7,7 +7,9 @@ package ec.com.erre.recipes.infrastructure.in.rest;
  */
 enum ErrorCode {
     VALIDATION_FAILED,
-    NOTE_NOT_FOUND,
+    INGREDIENT_NOT_FOUND,
+    MEAL_TIME_NOT_FOUND,
+    MEAL_TIME_ALREADY_EXISTS,
     FORBIDDEN,
     UNSUPPORTED_MEDIA_TYPE
 }

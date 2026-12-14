@@ -9,14 +9,22 @@ import java.util.Set;
  */
 public final class Permissions {
 
-    public static final String NOTES_READ = "notes:read";
-    public static final String NOTES_CREATE = "notes:create";
+    /** Recipes, ingredients, units and meal times, without costs. */
+    public static final String RECIPES_READ = "recipes:read";
+
+    /**
+     * The costs: of the ingredients, the recipes and the cost settings. VENDEDOR never sees them.
+     */
+    public static final String COSTS_READ = "costs:read";
+
+    /** Change the cost settings and the meal times. */
+    public static final String SETTINGS_EDIT = "settings:edit";
 
     private static final Map<String, Set<String>> BY_ROLE =
             Map.of(
-                    "ADMIN", Set.of(NOTES_READ, NOTES_CREATE),
-                    "CAJERO", Set.of(NOTES_READ),
-                    "VENDEDOR", Set.of(NOTES_READ));
+                    "ADMIN", Set.of(RECIPES_READ, COSTS_READ, SETTINGS_EDIT),
+                    "CAJERO", Set.of(RECIPES_READ, COSTS_READ),
+                    "VENDEDOR", Set.of(RECIPES_READ));
 
     private Permissions() {}
 

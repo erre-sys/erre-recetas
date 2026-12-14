@@ -11,5 +11,11 @@ final class ApiPatterns {
     /** Something other than spaces. */
     static final String NOT_BLANK = ".*\\S.*";
 
+    /** An amount of 0 or more, up to 6 decimals, as text: "0.012", "1500". */
+    static final String AMOUNT = "\\d{1,13}(\\.\\d{1,6})?";
+
+    /** A percent from 0 to 100, up to 2 decimals: "0", "12.5", "100". */
+    static final String PERCENT = "(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)";
+
     private ApiPatterns() {}
 }
