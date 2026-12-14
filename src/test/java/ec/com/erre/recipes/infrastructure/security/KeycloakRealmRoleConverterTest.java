@@ -1,6 +1,7 @@
 package ec.com.erre.recipes.infrastructure.security;
 
 import static ec.com.erre.recipes.infrastructure.security.Permissions.COSTS_READ;
+import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_EDIT;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_READ;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.SETTINGS_EDIT;
 import static java.util.stream.Collectors.toSet;
@@ -38,7 +39,8 @@ class KeycloakRealmRoleConverterTest {
     @Test
     void adminGetsEveryPermission() {
         assertThat(authorities(tokenWithRoles("ADMIN")))
-                .containsExactlyInAnyOrder("ROLE_ADMIN", RECIPES_READ, COSTS_READ, SETTINGS_EDIT);
+                .containsExactlyInAnyOrder(
+                        "ROLE_ADMIN", RECIPES_READ, RECIPES_EDIT, COSTS_READ, SETTINGS_EDIT);
     }
 
     @Test
@@ -53,7 +55,12 @@ class KeycloakRealmRoleConverterTest {
     void permissionsOfSeveralRolesAreCombined() {
         assertThat(authorities(tokenWithRoles("CAJERO", "ADMIN")))
                 .containsExactlyInAnyOrder(
-                        "ROLE_CAJERO", "ROLE_ADMIN", RECIPES_READ, COSTS_READ, SETTINGS_EDIT);
+                        "ROLE_CAJERO",
+                        "ROLE_ADMIN",
+                        RECIPES_READ,
+                        RECIPES_EDIT,
+                        COSTS_READ,
+                        SETTINGS_EDIT);
     }
 
     @Test

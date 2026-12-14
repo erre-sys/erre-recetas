@@ -22,7 +22,7 @@ public final class Permissions {
 
     private static final Map<String, Set<String>> BY_ROLE =
             Map.of(
-                    "ADMIN", Set.of(RECIPES_READ, COSTS_READ, SETTINGS_EDIT),
+                    "ADMIN", Set.of(RECIPES_READ, RECIPES_EDIT, COSTS_READ, SETTINGS_EDIT),
                     "CAJERO", Set.of(RECIPES_READ, COSTS_READ),
                     "VENDEDOR", Set.of(RECIPES_READ));
 
