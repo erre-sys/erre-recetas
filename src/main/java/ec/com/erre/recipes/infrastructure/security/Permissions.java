@@ -17,6 +17,9 @@ public final class Permissions {
     /** Create recipes and their versions, rename or inactivate them. */
     public static final String RECIPES_EDIT = "recipes:edit";
 
+    /** Register batches (tandas): inventory produces them with what they take. */
+    public static final String BATCHES_REGISTER = "batches:register";
+
     /**
      * The costs: of the ingredients, the recipes and the cost settings. VENDEDOR never sees them.
      */
@@ -27,7 +30,13 @@ public final class Permissions {
 
     private static final Map<String, Set<String>> BY_ROLE =
             Map.of(
-                    "ADMIN", Set.of(RECIPES_READ, RECIPES_EDIT, COSTS_READ, SETTINGS_EDIT),
+                    "ADMIN",
+                            Set.of(
+                                    RECIPES_READ,
+                                    RECIPES_EDIT,
+                                    BATCHES_REGISTER,
+                                    COSTS_READ,
+                                    SETTINGS_EDIT),
                     "CAJERO", Set.of(RECIPES_READ, COSTS_READ),
                     "VENDEDOR", Set.of(RECIPES_READ));
 

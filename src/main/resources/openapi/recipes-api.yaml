@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: erre recetas API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Contract of the recetas service (contract-first: the code and the clients follow this
     file). Recipes and their costing (discovery `arquitectura/discovery-recetas.md`). This version
@@ -30,6 +30,13 @@ tags:
     description: Units and ingredients copied from erre-inventario by events. Read only.
   - name: settings
     description: How the business costs its recipes, and "aplica para".
+  - name: batches
+    description: |
+      Batches (tandas) of BATCH recipes. Registering one sends it to erre-inventario
+      (`recipes.production.registered`); inventory produces it or rejects it and the batch goes from
+      PENDING to APPLIED or REJECTED. A rejected batch stays rejected: producing again is a new one.
+  - name: alerts
+    description: The alerts of recipes for the bell, the same shape as those of inventory.
   - name: recipes
     description: |
       Recipes, their versions and their cost. Every change of the formula is a new version, so the
@@ -378,6 +385,96 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/RecipeNotFound' }
+  /batches:
+    get:
+      tags: [batches]
+      operationId: listBatches
+      summary: Batches, newest first
+      description: Requires `recipes:read`. The unit cost only with `costs:read`.
+      parameters:
+        - { name: recipeId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BatchStatus' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of batches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [batches]
+      operationId: registerBatch
+      summary: Register a batch; inventory produces it later
+      description: |
+        Requires `batches:register` (ADMIN). The recipe must be BATCH and active; the batch uses its
+        current version. The quantity is in a unit of the dimension the recipe yields. What it takes
+        is each line × (quantity ÷ yield): a TO_ORDER sub-recipe is opened into its lines, a BATCH
+        sub-recipe is taken as its produced item; 3 decimals rounded up. If the produced item tracks
+        lots, `expiryDate` is required (and `lotCode` optional); otherwise neither is allowed.
+        Answers 201 with the batch PENDING.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchCreate' }
+            example:
+              recipeId: 3f6c2a1e-8b0d-4c5e-9a7f-1d2e3c4b5a69
+              quantity: { quantity: '5', unit: kg }
+              expiryDate: '2026-12-20'
+      responses:
+        '201':
+          description: Registered, waiting for inventory
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+  /batches/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [batches]
+      operationId: getBatch
+      summary: A batch, with what it takes and what inventory answered
+      description: Requires `recipes:read`. The unit cost only with `costs:read`.
+      responses:
+        '200':
+          description: The batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No batch with that id (code `BATCH_NOT_FOUND`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /alerts:
+    get:
+      tags: [alerts]
+      operationId: listAlerts
+      summary: The alerts of the bell, from the most urgent
+      description: |
+        Requires `recipes:read`. Batches rejected by inventory in the last 7 days (DANGER) and
+        batches still waiting for inventory after 10 minutes (WARNING). Only alerts with something
+        to look at are listed; title and detail are in Spanish, ready to show.
+      responses:
+        '200':
+          description: The alerts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearerAuth:
@@ -484,6 +581,105 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    BatchStatus:
+      type: string
+      enum: [PENDING, APPLIED, REJECTED]
+    BatchCreate:
+      type: object
+      additionalProperties: false
+      required: [recipeId, quantity]
+      properties:
+        recipeId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/QuantityInUnit' }
+        lotCode: { type: string, minLength: 1, maxLength: 40 }
+        expiryDate: { type: string, format: date }
+        note: { type: string, minLength: 1, maxLength: 200 }
+    Batch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - recipeId
+        - recipeVersion
+        - recipeName
+        - producedItemId
+        - quantity
+        - lotCode
+        - expiryDate
+        - note
+        - status
+        - consumptions
+        - answer
+        - createdBy
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        recipeId: { type: string, format: uuid }
+        recipeVersion: { type: integer, minimum: 1 }
+        recipeName: { type: string }
+        producedItemId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/BaseQuantity' }
+        lotCode: { type: [string, 'null'] }
+        expiryDate: { type: [string, 'null'], format: date }
+        note: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/BatchStatus' }
+        consumptions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [itemId, quantity]
+            properties:
+              itemId: { type: string, format: uuid }
+              quantity: { $ref: '#/components/schemas/BaseQuantity' }
+        answer:
+          description: What inventory answered; null while PENDING.
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [productionId, productionNumber, unitCost, unitCostWithVat, rejectionCode, rejectionDetail, answeredAt]
+              properties:
+                productionId: { type: [string, 'null'], format: uuid }
+                productionNumber: { type: [integer, 'null'] }
+                unitCost:
+                  type: [string, 'null']
+                  pattern: '^\d{1,13}(\.\d{1,8})?$'
+                  description: Per base unit; null when REJECTED or without `costs:read`
+                unitCostWithVat:
+                  type: [string, 'null']
+                  pattern: '^\d{1,13}(\.\d{1,8})?$'
+                rejectionCode: { type: [string, 'null'], enum: [INSUFFICIENT_STOCK, INVALID_BATCH, null] }
+                rejectionDetail: { type: [string, 'null'] }
+                answeredAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    BatchPage:
+      type: object
+      additionalProperties: false
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Batch' }
+        page: { $ref: '#/components/schemas/PageMetadata' }
+    Alert:
+      type: object
+      additionalProperties: false
+      required: [kind, severity, count, title, detail]
+      properties:
+        kind:
+          type: string
+          enum: [BATCH_REJECTED, BATCH_PENDING]
+        severity:
+          type: string
+          enum: [DANGER, WARNING]
+        count: { type: integer, minimum: 1 }
+        title: { type: string, examples: ['Tanda rechazada'] }
+        detail: { type: string }
+    AlertList:
+      type: array
+      items: { $ref: '#/components/schemas/Alert' }
     RecipeMode:
       type: string
       enum: [BATCH, TO_ORDER]
@@ -857,6 +1053,7 @@ components:
             - MEAL_TIME_ALREADY_EXISTS
             - RECIPE_NOT_FOUND
             - RECIPE_ALREADY_EXISTS
+            - BATCH_NOT_FOUND
             - FORBIDDEN
             - UNSUPPORTED_MEDIA_TYPE
         errors:

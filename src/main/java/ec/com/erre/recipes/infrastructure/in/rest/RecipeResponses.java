@@ -19,9 +19,6 @@ final class RecipeResponses {
 
     private RecipeResponses() {}
 
-    /** A quantity in its base unit: {"quantity": "2500", "unit": "g"}. */
-    record Amount(String quantity, String unit) {}
-
     record Summary(
             UUID id,
             String name,
@@ -45,14 +42,14 @@ final class RecipeResponses {
         }
     }
 
-    record Line(UUID itemId, UUID recipeId, String name, Amount quantity) {
+    record Line(UUID itemId, UUID recipeId, String name, QuantityResponse quantity) {
 
         static Line from(RecipeDetails.Line line) {
             return new Line(
                     line.line().itemId(),
                     line.line().recipeId(),
                     line.name(),
-                    new Amount(Decimals.plain(line.line().quantity()), line.unit()));
+                    QuantityResponse.of(line.line().quantity(), line.unit()));
         }
     }
 
@@ -60,8 +57,8 @@ final class RecipeResponses {
             int number,
             Instant validFrom,
             String createdBy,
-            Amount yield,
-            Amount portionSize,
+            QuantityResponse yield,
+            QuantityResponse portionSize,
             String portions,
             int minutes,
             String note,
@@ -96,8 +93,8 @@ final class RecipeResponses {
                             version.number(),
                             version.validFrom(),
                             version.createdBy(),
-                            new Amount(Decimals.plain(formula.yieldQuantity()), unit),
-                            new Amount(Decimals.plain(formula.portionSize()), unit),
+                            QuantityResponse.of(formula.yieldQuantity(), unit),
+                            QuantityResponse.of(formula.portionSize(), unit),
                             Decimals.plain(formula.portions()),
                             formula.minutes(),
                             formula.note(),
@@ -120,7 +117,7 @@ final class RecipeResponses {
             UUID itemId,
             UUID recipeId,
             String name,
-            Amount quantity,
+            QuantityResponse quantity,
             RecipeCost.Source source,
             String costPerUnit,
             String cost) {

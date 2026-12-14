@@ -1,6 +1,7 @@
 package ec.com.erre.recipes.infrastructure.in.rest;
 
 import ec.com.erre.recipes.application.InvalidFieldException;
+import ec.com.erre.recipes.domain.BatchNotFoundException;
 import ec.com.erre.recipes.domain.IngredientNotFoundException;
 import ec.com.erre.recipes.domain.MealTimeAlreadyExistsException;
 import ec.com.erre.recipes.domain.MealTimeNotFoundException;
@@ -71,6 +72,11 @@ class ProblemHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RecipeNotFoundException.class)
     ResponseEntity<Object> recipeNotFound(RecipeNotFoundException ex, WebRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.RECIPE_NOT_FOUND, request);
+    }
+
+    @ExceptionHandler(BatchNotFoundException.class)
+    ResponseEntity<Object> batchNotFound(BatchNotFoundException ex, WebRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.BATCH_NOT_FOUND, request);
     }
 
     @ExceptionHandler(RecipeAlreadyExistsException.class)
