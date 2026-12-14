@@ -1,6 +1,9 @@
 package ec.com.erre.recipes.infrastructure.in.rest;
 
-import ec.com.erre.recipes.domain.NoteNotFoundException;
+import ec.com.erre.recipes.application.InvalidFieldException;
+import ec.com.erre.recipes.domain.IngredientNotFoundException;
+import ec.com.erre.recipes.domain.MealTimeAlreadyExistsException;
+import ec.com.erre.recipes.domain.MealTimeNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.ArrayList;
@@ -48,9 +51,30 @@ class ProblemHandler extends ResponseEntityExceptionHandler {
         this.messages = messages;
     }
 
-    @ExceptionHandler(NoteNotFoundException.class)
-    ResponseEntity<Object> noteNotFound(NoteNotFoundException ex, WebRequest request) {
-        return problem(HttpStatus.NOT_FOUND, ErrorCode.NOTE_NOT_FOUND, request);
+    @ExceptionHandler(IngredientNotFoundException.class)
+    ResponseEntity<Object> ingredientNotFound(IngredientNotFoundException ex, WebRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.INGREDIENT_NOT_FOUND, request);
+    }
+
+    @ExceptionHandler(MealTimeNotFoundException.class)
+    ResponseEntity<Object> mealTimeNotFound(MealTimeNotFoundException ex, WebRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.MEAL_TIME_NOT_FOUND, request);
+    }
+
+    @ExceptionHandler(MealTimeAlreadyExistsException.class)
+    ResponseEntity<Object> mealTimeExists(MealTimeAlreadyExistsException ex, WebRequest request) {
+        return problem(HttpStatus.CONFLICT, ErrorCode.MEAL_TIME_ALREADY_EXISTS, request);
+    }
+
+    /** Valid on its own but not with the rest (a repeated name): 400 with the field. */
+    @ExceptionHandler(InvalidFieldException.class)
+    ResponseEntity<Object> invalidField(InvalidFieldException ex, WebRequest request) {
+        var response = problem(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED, request);
+        if (response.getBody() instanceof ProblemDetail problem) {
+            problem.setProperty(
+                    "errors", List.of(new FieldMessage(ex.field(), text(ex.messageKey()))));
+        }
+        return response;
     }
 
     /** The token is valid but lacks the permission of the operation ({@code @PreAuthorize}). */
