@@ -28,4 +28,13 @@ public interface RecipeRepository {
 
     /** Newest first. */
     List<RecipeVersion> findVersions(UUID recipeId);
+
+    /** Every recipe, active or not, by name. */
+    List<UUID> findAllIds();
+
+    /**
+     * The recipes whose current version uses the item, directly or through a sub-recipe that uses
+     * it: their cost changes when the item does.
+     */
+    List<UUID> findIdsUsingItem(UUID itemId);
 }

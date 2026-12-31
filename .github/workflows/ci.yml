@@ -54,7 +54,17 @@ jobs:
       - name: Preparar Maven (con reintentos)
         run: for intento in 1 2 3; do ./mvnw -B -q --version && exit 0; echo "::warning::Falló la descarga de Maven (intento $intento de 3)"; sleep 15; done; exit 1
       - name: Compilar, probar y verificar (ArchUnit, Spotless, JaCoCo)
-        run: ./mvnw -B -ntp verify
+        run: |
+          set -o pipefail
+          ./mvnw -B -ntp verify | tee build.log
+      # Los errores de Maven y de las pruebas como anotaciones del PR: se ven sin abrir el log.
+      - name: Errores como anotaciones
+        if: failure()
+        run: |
+          {
+            grep -A4 -E '<<< (ERROR|FAILURE)!' build.log | grep -v -E '^--$'
+            grep -E '^\[ERROR\]' build.log | grep -v -E '^\[ERROR\] *(->|$|To see|Re-run|For more|\[Help|Tests run|Failures|Errors)'
+          } | head -60 | sed -E 's/^\[ERROR\] *//; s/^/::error::/' || true
       # El .jar que pasó todo lo anterior es el que va a la imagen (publicar-imagen): no se vuelve
       # a compilar dentro de Docker. Solo al llegar a develop o main, que es cuando se publica.
       - name: Guardar el .jar para la imagen

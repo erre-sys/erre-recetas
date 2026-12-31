@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,16 +19,26 @@ public class MealTimeService {
 
     private final MealTimeRepository mealTimes;
     private final Supplier<UUID> ids;
+    private final ApplicationEventPublisher changes;
 
+    /**
+     * Renaming one changes how the recipes are described: {@link RecipeEvents} tells the others.
+     */
     @Autowired
-    public MealTimeService(MealTimeRepository mealTimes) {
-        this(mealTimes, UUID::randomUUID);
+    public MealTimeService(MealTimeRepository mealTimes, ApplicationEventPublisher changes) {
+        this(mealTimes, UUID::randomUUID, changes);
     }
 
-    /** With fixed ids, for the tests. */
+    /** With fixed ids, for the tests, without telling anyone. */
     MealTimeService(MealTimeRepository mealTimes, Supplier<UUID> ids) {
+        this(mealTimes, ids, change -> {});
+    }
+
+    private MealTimeService(
+            MealTimeRepository mealTimes, Supplier<UUID> ids, ApplicationEventPublisher changes) {
         this.mealTimes = mealTimes;
         this.ids = ids;
+        this.changes = changes;
     }
 
     public List<MealTime> list(boolean includeInactive) {
@@ -63,7 +74,9 @@ public class MealTimeService {
         if (name == null && position == null && active == null) {
             return mealTime;
         }
-        return mealTimes.save(mealTime.with(name, position, active));
+        var saved = mealTimes.save(mealTime.with(name, position, active));
+        changes.publishEvent(new RecipeEvents.AllTouched());
+        return saved;
     }
 
     private void checkUnique(String name, UUID exceptId) {

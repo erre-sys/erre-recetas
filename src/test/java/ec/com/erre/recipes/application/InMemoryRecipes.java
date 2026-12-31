@@ -8,6 +8,7 @@ import ec.com.erre.recipes.domain.port.ResultPage;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,5 +78,38 @@ final class InMemoryRecipes implements RecipeRepository {
                 .filter(version -> version.recipeId().equals(recipeId))
                 .sorted(Comparator.comparingInt(RecipeVersion::number).reversed())
                 .toList();
+    }
+
+    @Override
+    public List<UUID> findAllIds() {
+        return recipes.values().stream()
+                .sorted(Comparator.comparing(Recipe::name))
+                .map(Recipe::id)
+                .toList();
+    }
+
+    @Override
+    public List<UUID> findIdsUsingItem(UUID itemId) {
+        var found = new LinkedHashSet<UUID>();
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (var recipe : recipes.values()) {
+                var lines =
+                        findVersion(recipe.id(), recipe.currentVersion())
+                                .orElseThrow()
+                                .formula()
+                                .lines();
+                boolean uses =
+                        lines.stream()
+                                .anyMatch(line ->
+                                        itemId.equals(line.itemId())
+                                                || found.contains(line.recipeId()));
+                if (uses && found.add(recipe.id())) {
+                    grew = true;
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 }

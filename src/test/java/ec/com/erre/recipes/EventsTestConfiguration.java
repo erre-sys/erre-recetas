@@ -25,6 +25,9 @@ class EventsTestConfiguration {
     /** Stands for inventory: what recipes publishes for it arrives here. */
     static final String INVENTORY = "inventario";
 
+    /** Stands for the catalog: the recipes that recipes announces arrive here. */
+    static final String CATALOG = "catalogo";
+
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
@@ -49,18 +52,21 @@ class EventsTestConfiguration {
                         .build();
         var dlq = QueueBuilder.durable(DLQ).quorum().build();
         var inventory = QueueBuilder.durable(INVENTORY).quorum().build();
+        var catalog = QueueBuilder.durable(CATALOG).quorum().build();
         return new Declarables(
                 events,
                 failed,
                 queue,
                 dlq,
                 inventory,
+                catalog,
                 BindingBuilder.bind(queue).to(events).with("inventory.unit.changed"),
                 BindingBuilder.bind(queue).to(events).with("inventory.item.changed"),
                 BindingBuilder.bind(queue).to(events).with("inventory.item-cost.changed"),
                 BindingBuilder.bind(queue).to(events).with("inventory.production.applied"),
                 BindingBuilder.bind(queue).to(events).with("inventory.production.rejected"),
                 BindingBuilder.bind(inventory).to(events).with("recipes.production.registered"),
+                BindingBuilder.bind(catalog).to(events).with("recipes.recipe.changed"),
                 BindingBuilder.bind(dlq).to(failed).with(QUEUE));
     }
 }

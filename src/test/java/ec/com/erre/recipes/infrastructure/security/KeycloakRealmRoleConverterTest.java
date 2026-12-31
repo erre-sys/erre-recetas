@@ -2,6 +2,7 @@ package ec.com.erre.recipes.infrastructure.security;
 
 import static ec.com.erre.recipes.infrastructure.security.Permissions.BATCHES_REGISTER;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.COSTS_READ;
+import static ec.com.erre.recipes.infrastructure.security.Permissions.EVENTS_REPLAY;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_EDIT;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_READ;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.SETTINGS_EDIT;
@@ -46,7 +47,8 @@ class KeycloakRealmRoleConverterTest {
                         RECIPES_EDIT,
                         BATCHES_REGISTER,
                         COSTS_READ,
-                        SETTINGS_EDIT);
+                        SETTINGS_EDIT,
+                        EVENTS_REPLAY);
     }
 
     @Test
@@ -67,7 +69,8 @@ class KeycloakRealmRoleConverterTest {
                         RECIPES_EDIT,
                         BATCHES_REGISTER,
                         COSTS_READ,
-                        SETTINGS_EDIT);
+                        SETTINGS_EDIT,
+                        EVENTS_REPLAY);
     }
 
     @Test

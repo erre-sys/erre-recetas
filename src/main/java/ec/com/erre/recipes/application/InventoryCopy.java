@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
@@ -97,9 +99,18 @@ public final class InventoryCopy {
     public static class Items implements EventHandler<ItemChanged> {
 
         private final IngredientRepository ingredients;
+        private final ApplicationEventPublisher changes;
 
-        public Items(IngredientRepository ingredients) {
+        /** A changed item changes the cost of the recipes that use it: they are announced. */
+        @Autowired
+        public Items(IngredientRepository ingredients, ApplicationEventPublisher changes) {
             this.ingredients = ingredients;
+            this.changes = changes;
+        }
+
+        /** Without telling anyone, for the tests. */
+        public Items(IngredientRepository ingredients) {
+            this(ingredients, change -> {});
         }
 
         @Override
@@ -131,6 +142,9 @@ public final class InventoryCopy {
                                     data.active(),
                                     event.occurredAt()));
             skipped(copied, "item", data.itemId());
+            if (copied) {
+                changes.publishEvent(new RecipeEvents.ItemTouched(data.itemId()));
+            }
         }
     }
 
@@ -138,9 +152,18 @@ public final class InventoryCopy {
     public static class Costs implements EventHandler<ItemCostChanged> {
 
         private final IngredientRepository ingredients;
+        private final ApplicationEventPublisher changes;
 
-        public Costs(IngredientRepository ingredients) {
+        /** A changed item changes the cost of the recipes that use it: they are announced. */
+        @Autowired
+        public Costs(IngredientRepository ingredients, ApplicationEventPublisher changes) {
             this.ingredients = ingredients;
+            this.changes = changes;
+        }
+
+        /** Without telling anyone, for the tests. */
+        public Costs(IngredientRepository ingredients) {
+            this(ingredients, change -> {});
         }
 
         @Override
@@ -166,6 +189,9 @@ public final class InventoryCopy {
                                     amount(data.lastCostWithVat()),
                                     event.occurredAt()));
             skipped(copied, "costs of item", data.itemId());
+            if (copied) {
+                changes.publishEvent(new RecipeEvents.ItemTouched(data.itemId()));
+            }
         }
     }
 
