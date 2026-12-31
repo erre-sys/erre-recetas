@@ -16,6 +16,9 @@ FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f1
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
+    # pebble (un gestor de servicios en Go) viene en la imagen base y no se usa: se quita para que
+    # Trivy no frene el despliegue por las vulnerabilidades de su Go.
+    && rm -f /usr/bin/pebble \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app
