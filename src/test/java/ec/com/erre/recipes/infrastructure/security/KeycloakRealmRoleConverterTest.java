@@ -2,9 +2,9 @@ package ec.com.erre.recipes.infrastructure.security;
 
 import static ec.com.erre.recipes.infrastructure.security.Permissions.BATCHES_REGISTER;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.COSTS_READ;
+import static ec.com.erre.recipes.infrastructure.security.Permissions.EVENTS_REPLAY;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_EDIT;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.RECIPES_READ;
-import static ec.com.erre.recipes.infrastructure.security.Permissions.EVENTS_REPLAY;
 import static ec.com.erre.recipes.infrastructure.security.Permissions.SETTINGS_EDIT;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
