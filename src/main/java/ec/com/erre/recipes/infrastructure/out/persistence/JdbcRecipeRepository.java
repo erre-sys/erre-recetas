@@ -164,6 +164,33 @@ class JdbcRecipeRepository implements RecipeRepository {
                 .list();
     }
 
+    @Override
+    public List<UUID> findAllIds() {
+        return jdbc.sql("SELECT id FROM recipe ORDER BY search_name, id").query(UUID.class).list();
+    }
+
+    @Override
+    public List<UUID> findIdsUsingItem(UUID itemId) {
+        return jdbc.sql(
+                        """
+                        WITH RECURSIVE using_it (id) AS (
+                            SELECT l.recipe_id FROM recipe_line l
+                            JOIN recipe r ON r.id = l.recipe_id
+                                AND r.current_version = l.version_number
+                            WHERE l.item_id = :itemId
+                            UNION
+                            SELECT l.recipe_id FROM recipe_line l
+                            JOIN recipe r ON r.id = l.recipe_id
+                                AND r.current_version = l.version_number
+                            JOIN using_it u ON u.id = l.sub_recipe_id
+                        )
+                        SELECT id FROM using_it ORDER BY id
+                        """)
+                .param("itemId", itemId)
+                .query(UUID.class)
+                .list();
+    }
+
     private void saveMealTimes(Recipe recipe) {
         jdbc.sql("DELETE FROM recipe_meal_time WHERE recipe_id = :id")
                 .param("id", recipe.id())

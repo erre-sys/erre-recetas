@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,15 +51,31 @@ public class RecipeService {
     private final MealTimeRepository mealTimes;
     private final Clock clock;
     private final Supplier<UUID> ids;
+    private final ApplicationEventPublisher changes;
 
+    /**
+     * @param changes where each change says which recipe it touched, so {@link RecipeEvents} tells
+     *     the other services before the transaction commits
+     */
     @Autowired
     public RecipeService(
             RecipeRepository recipes,
             IngredientRepository ingredients,
             UnitCopyRepository units,
             MealTimeRepository mealTimes,
+            Clock clock,
+            ApplicationEventPublisher changes) {
+        this(recipes, ingredients, units, mealTimes, clock, UUID::randomUUID, changes);
+    }
+
+    /** Without telling anyone, for the tests of the use cases. */
+    public RecipeService(
+            RecipeRepository recipes,
+            IngredientRepository ingredients,
+            UnitCopyRepository units,
+            MealTimeRepository mealTimes,
             Clock clock) {
-        this(recipes, ingredients, units, mealTimes, clock, UUID::randomUUID);
+        this(recipes, ingredients, units, mealTimes, clock, UUID::randomUUID, change -> {});
     }
 
     /** With fixed ids, for the tests. */
@@ -68,13 +85,15 @@ public class RecipeService {
             UnitCopyRepository units,
             MealTimeRepository mealTimes,
             Clock clock,
-            Supplier<UUID> ids) {
+            Supplier<UUID> ids,
+            ApplicationEventPublisher changes) {
         this.recipes = recipes;
         this.ingredients = ingredients;
         this.units = units;
         this.mealTimes = mealTimes;
         this.clock = clock;
         this.ids = ids;
+        this.changes = changes;
     }
 
     public ResultPage<Recipe> search(RecipeSearch search) {
@@ -122,7 +141,9 @@ public class RecipeService {
         var built = formula(id, formula, producedDimension, CREATE_FORMULA);
         var recipe = new Recipe(id, name, mode, producedItemId, mealTimeIds, author, true, 1, null);
         var first = new RecipeVersion(id, 1, clock.instant(), built, author);
-        return describe(recipes.add(recipe, first), first);
+        var added = recipes.add(recipe, first);
+        changes.publishEvent(new RecipeEvents.RecipeTouched(id));
+        return describe(added, first);
     }
 
     /** A new version of the formula; the older ones stay as they were. */
@@ -139,7 +160,9 @@ public class RecipeService {
         var built = formula(id, formula, producedDimension, "");
         var version =
                 new RecipeVersion(id, recipe.currentVersion() + 1, clock.instant(), built, author);
-        return describe(recipes.addVersion(recipe, version), version);
+        var changed = recipes.addVersion(recipe, version);
+        changes.publishEvent(new RecipeEvents.RecipeTouched(id));
+        return describe(changed, version);
     }
 
     /** Only what comes changes; null leaves it as it is. */
@@ -155,7 +178,9 @@ public class RecipeService {
         if (name == null && mealTimeIds == null && active == null) {
             return recipe;
         }
-        return recipes.update(recipe.with(name, mealTimeIds, active));
+        var updated = recipes.update(recipe.with(name, mealTimeIds, active));
+        changes.publishEvent(new RecipeEvents.RecipeTouched(id));
+        return updated;
     }
 
     // --- Checks -------------------------------------------------------------------------------

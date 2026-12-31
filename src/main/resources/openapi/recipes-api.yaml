@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: erre recetas API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Contract of the recetas service (contract-first: the code and the clients follow this
     file). Recipes and their costing (discovery `arquitectura/discovery-recetas.md`). This version
@@ -458,6 +458,26 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /event-replays:
+    post:
+      tags: [recipes]
+      operationId: replayRecipeEvents
+      summary: Publish again the state of every recipe
+      description: |
+        Requires `events:replay` (role ADMIN). The initial load of the services that keep a copy
+        of the recipes (erre-catalogo): publishes `recipes.recipe.changed` for every recipe,
+        active or not, with its current version and its cost (contract in
+        `asyncapi/recipes-events.yaml`). The events go out with the outbox a moment later.
+        Calling it again is harmless: each event carries the whole state.
+      responses:
+        '202':
+          description: The events are recorded and will be sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventReplay' }
+              example: { recipes: 12 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /alerts:
     get:
       tags: [alerts]
@@ -677,6 +697,12 @@ components:
         count: { type: integer, minimum: 1 }
         title: { type: string, examples: ['Tanda rechazada'] }
         detail: { type: string }
+    EventReplay:
+      type: object
+      additionalProperties: false
+      required: [recipes]
+      properties:
+        recipes: { type: integer, minimum: 0, description: Events of recipes recorded }
     AlertList:
       type: array
       items: { $ref: '#/components/schemas/Alert' }

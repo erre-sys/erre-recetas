@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: erre recipes events
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Events that erre-recetas publishes and the ones it listens to (ADR 0031).
 
@@ -26,6 +26,8 @@ channels:
     messages:
       productionRegistered:
         $ref: '#/components/messages/ProductionRegistered'
+      recipeChanged:
+        $ref: '#/components/messages/RecipeChanged'
       unitChanged:
         $ref: '#/components/messages/UnitChanged'
       itemChanged:
@@ -43,6 +45,14 @@ operations:
     channel: { $ref: '#/channels/eventos' }
     summary: A batch was registered; inventory produces it and answers
     messages: [{ $ref: '#/channels/eventos/messages/productionRegistered' }]
+  publishRecipeChanged:
+    action: send
+    channel: { $ref: '#/channels/eventos' }
+    summary: |
+      A recipe, its current version, its "aplica para" or its cost changed (also when an item it
+      uses, the cost settings or a meal time change). erre-catalogo keeps a copy. `POST
+      /event-replays` publishes it again for every recipe.
+    messages: [{ $ref: '#/channels/eventos/messages/recipeChanged' }]
   receiveInventoryCopy:
     action: receive
     channel: { $ref: '#/channels/eventos' }
@@ -64,6 +74,9 @@ components:
     ProductionRegistered:
       name: recipes.production.registered
       payload: { $ref: '#/components/schemas/ProductionRegisteredEvent' }
+    RecipeChanged:
+      name: recipes.recipe.changed
+      payload: { $ref: '#/components/schemas/RecipeChangedEvent' }
     UnitChanged:
       name: inventory.unit.changed
       description: Contract of erre-inventario.
@@ -134,3 +147,49 @@ components:
               itemId: { type: string, format: uuid }
               quantity: { $ref: '#/components/schemas/Amount' }
               unit: { type: string, description: 'The base unit of its dimension: g, ml or unit' }
+
+    RecipeChangedEvent:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - properties:
+            type: { const: recipes.recipe.changed }
+            version: { const: 1 }
+            data: { $ref: '#/components/schemas/RecipeChanged' }
+    RecipeChanged:
+      type: object
+      additionalProperties: false
+      required: [recipeId, name, mode, producedItemId, portion, mealTimes, costPerPortion, minimumPrice, costComplete, active]
+      description: The recipe with its current version and its cost, worked out when it is published.
+      properties:
+        recipeId: { type: string, format: uuid }
+        name: { type: string }
+        mode: { enum: [BATCH, TO_ORDER] }
+        producedItemId:
+          type: [string, 'null']
+          format: uuid
+          description: The PREPARED item a BATCH recipe makes; null for TO_ORDER
+        portion:
+          type: object
+          additionalProperties: false
+          required: [quantity, unit]
+          properties:
+            quantity: { $ref: '#/components/schemas/Amount' }
+            unit: { type: string, description: 'The base unit: g, ml or unit' }
+        mealTimes:
+          type: array
+          description: '"Aplica para", in their order'
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        costPerPortion:
+          type: [string, 'null']
+          description: In the basis of the cost settings (with or without VAT)
+        minimumPrice:
+          type: [string, 'null']
+          description: Cost per portion ÷ target food cost, to the cent
+        costComplete: { type: boolean, description: False when an ingredient has no cost yet }
+        active: { type: boolean }

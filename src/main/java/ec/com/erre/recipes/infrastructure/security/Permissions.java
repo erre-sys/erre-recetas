@@ -28,6 +28,9 @@ public final class Permissions {
     /** Change the cost settings and the meal times. */
     public static final String SETTINGS_EDIT = "settings:edit";
 
+    /** Publish again every recipe, for the initial load of the services that keep a copy. */
+    public static final String EVENTS_REPLAY = "events:replay";
+
     private static final Map<String, Set<String>> BY_ROLE =
             Map.of(
                     "ADMIN",
@@ -36,7 +39,8 @@ public final class Permissions {
                                     RECIPES_EDIT,
                                     BATCHES_REGISTER,
                                     COSTS_READ,
-                                    SETTINGS_EDIT),
+                                    SETTINGS_EDIT,
+                                    EVENTS_REPLAY),
                     "CAJERO", Set.of(RECIPES_READ, COSTS_READ),
                     "VENDEDOR", Set.of(RECIPES_READ));
 
